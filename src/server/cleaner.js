@@ -62,6 +62,14 @@ class Cleaner {
     for (const blueprint of collections.blueprints) {
       blueprints.add(blueprint)
     }
+    // keep the assets of archived builds, so they can be restored
+    if (await db.schema.hasTable('archive')) {
+      for (const row of await db('archive')) {
+        for (const record of JSON.parse(row.data).blueprints) {
+          blueprints.add(JSON.parse(record.data))
+        }
+      }
+    }
     // keep all assets associated with remaining active blueprints
     for (const blueprint of blueprints) {
       // blueprint model

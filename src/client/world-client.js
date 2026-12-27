@@ -6,7 +6,6 @@ import { css } from '@firebolt-dev/css'
 
 import { createClientWorld } from '../core/createClientWorld'
 import { CoreUI } from './components/CoreUI'
-import { storage } from '../core/storage'
 
 export { System } from '../core/systems/System'
 
@@ -42,7 +41,8 @@ export function Client({ wsUrl, onSetup }) {
         if (wsUrl instanceof Promise) wsUrl = await wsUrl
       }
       let username, password
-      if (!storage.get('authToken') || new URLSearchParams(location.search).has('claim')) {
+      // visitors walk straight in. add ?claim to the address to sign in to an account
+      if (new URLSearchParams(location.search).has('claim')) {
         username = window.prompt('Username:')?.trim() || undefined
         password = username ? window.prompt('Password:') || undefined : undefined
       }

@@ -526,4 +526,54 @@ const migrations = [
       .where('id', '$scene')
       .update({ data: JSON.stringify(next), updatedAt: moment().toISOString() })
   },
+  // courtyard reset: archive everything placed in-world, clear it, then switch to the courtyard in src/world/scene.hyp
+  // (undo with scripts/restore-archive.mjs)
+  async db => {
+    const now = moment().toISOString()
+    const rootDir = path.join(__dirname, '../')
+    const buffer = await fs.readFile(path.join(rootDir, 'src/world/scene.hyp'))
+    const app = await importApp(new File([buffer], 'scene.hyp', { type: 'application/octet-stream' }))
+    for (const asset of app.assets) {
+      const filename = asset.url.split('asset://').pop()
+      const data = Buffer.from(await asset.file.arrayBuffer())
+      await assets.upload(new File([data], filename, { type: 'application/octet-stream' }))
+    }
+    await db.transaction(async trx => {
+      await trx.schema.createTable('archive', table => {
+        table.string('id').primary()
+        table.text('data').notNullable()
+        table.timestamp('createdAt').notNullable()
+      })
+      const blueprints = await trx('blueprints')
+      const entities = await trx('entities')
+      const config = await trx('config').whereIn('key', ['spawn', 'settings'])
+      await trx('archive').insert({
+        id: 'before-courtyard',
+        data: JSON.stringify({ blueprints, entities, config }),
+        createdAt: now,
+      })
+      // clear placed apps, keep the scene itself
+      const placed = entities.filter(e => JSON.parse(e.data).blueprint !== '$scene')
+      for (const e of placed) await trx('entities').where('id', e.id).delete()
+      await trx('blueprints').whereNot('id', '$scene').delete()
+      console.log(`[db] archived and cleared ${placed.length} placed apps`)
+      // courtyard scene
+      const row = await trx('blueprints').where('id', '$scene').first()
+      if (row) {
+        const current = JSON.parse(row.data)
+        const { name, model, script, props } = app.blueprint
+        const next = { ...current, name, model, script, props, preload: true, version: (current.version || 0) + 1 }
+        await trx('blueprints')
+          .where('id', '$scene')
+          .update({ data: JSON.stringify(next), updatedAt: now })
+      }
+      // everyone uses the default spawn, and visitors can't build
+      await trx('config').where('key', 'spawn').delete()
+      const settings = JSON.parse((await trx('config').where('key', 'settings').first()).value)
+      settings.rank = Ranks.VISITOR
+      await trx('config')
+        .where('key', 'settings')
+        .update({ value: JSON.stringify(settings) })
+    })
+  },
 ]

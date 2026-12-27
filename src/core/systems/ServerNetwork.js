@@ -4,7 +4,7 @@ import { Socket } from '../Socket'
 import { uuid } from '../utils'
 import { System } from './System'
 import { createJWT, readJWT } from '../utils-server'
-import { cloneDeep, isNumber } from 'lodash-es'
+import { cloneDeep, isNumber, pick } from 'lodash-es'
 import * as THREE from '../extras/three'
 import { Ranks } from '../extras/ranks'
 import crypto from 'crypto'
@@ -22,7 +22,11 @@ function verifyPassword(password, stored) {
 
 const SAVE_INTERVAL = parseInt(process.env.SAVE_INTERVAL || '60') // seconds
 const PING_RATE = 10 // seconds
-const defaultSpawn = '{ "position": [0, 0, 0], "quaternion": [0, 0, 0, 1] }'
+// inside the green yurt, looking out through the arch to the courtyard
+const defaultSpawn = '{ "position": [1.5, 0.1, -0.4], "quaternion": [0, 0.9989, 0, 0.0465] }'
+
+// what a player may change about themselves over the network (rank is only ever changed by the server)
+const PLAYER_KEYS = ['id', 'p', 'q', 'm', 'a', 'g', 'e', 'ef', 't', 'name', 'health', 'avatar', 'sessionAvatar']
 
 const HEALTH_MAX = 100
 
@@ -298,10 +302,9 @@ export class ServerNetwork extends System {
       // livekit options
       const livekit = await this.world.livekit.serialize(user.id)
 
-      // admins spawn at a dedicated point
-      const isAdmin = user.rank >= Ranks.ADMIN
-      const spawnPosition = isAdmin ? [0, 13, 0] : this.spawn.position.slice()
-      const spawnQuaternion = isAdmin ? [0, 0, 0, 1] : this.spawn.quaternion.slice()
+      // everyone arrives at the same place
+      const spawnPosition = this.spawn.position.slice()
+      const spawnQuaternion = this.spawn.quaternion.slice()
 
       // create socket
       const socket = new Socket({ id: user.id, ws, network: this })
@@ -514,6 +517,15 @@ export class ServerNetwork extends System {
   onEntityModified = async (socket, data) => {
     const entity = this.world.entities.get(data.id)
     if (!entity) return console.error('onEntityModified: no entity found', data)
+    if (entity.isPlayer) {
+      // players can only change themselves, and never their own rank
+      if (entity.data.id !== socket.player.data.id) {
+        return console.error('player attempted to modify another player')
+      }
+      data = pick(data, PLAYER_KEYS)
+    } else if (!socket.player.isBuilder()) {
+      return console.error('player attempted to modify entity without builder permission')
+    }
     entity.modify(data)
     this.send('entityModified', data, socket.id)
     if (entity.isApp) {
@@ -567,7 +579,7 @@ export class ServerNetwork extends System {
     if (op === 'set') {
       this.spawn = { position: player.data.position.slice(), quaternion: player.data.quaternion.slice() }
     } else if (op === 'clear') {
-      this.spawn = { position: [0, 0, 0], quaternion: [0, 0, 0, 1] }
+      this.spawn = JSON.parse(defaultSpawn)
     } else {
       return
     }
