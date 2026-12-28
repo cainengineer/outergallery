@@ -567,10 +567,11 @@ const migrations = [
           .where('id', '$scene')
           .update({ data: JSON.stringify(next), updatedAt: now })
       }
-      // everyone uses the default spawn, and visitors can't build
+      // everyone uses the default spawn and avatar, and visitors can't build
       await trx('config').where('key', 'spawn').delete()
       const settings = JSON.parse((await trx('config').where('key', 'settings').first()).value)
       settings.rank = Ranks.VISITOR
+      settings.avatar = null // everyone starts as avatar-folk.vrm
       await trx('config')
         .where('key', 'settings')
         .update({ value: JSON.stringify(settings) })

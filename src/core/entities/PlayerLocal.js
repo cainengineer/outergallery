@@ -190,7 +190,7 @@ export class PlayerLocal extends Entity {
   }
 
   getAvatarUrl() {
-    return this.data.sessionAvatar || this.data.avatar || 'asset://avatar.vrm'
+    return this.data.sessionAvatar || this.data.avatar || 'asset://avatar-folk.vrm'
   }
 
   applyAvatar() {

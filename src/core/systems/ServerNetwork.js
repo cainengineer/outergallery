@@ -320,7 +320,7 @@ export class ServerNetwork extends System {
           userId: user.id, // deprecated, same as userId
           name: name || user.name,
           health: HEALTH_MAX,
-          avatar: user.avatar || this.world.settings.avatar?.url || 'asset://avatar.vrm',
+          avatar: user.avatar || this.world.settings.avatar?.url || 'asset://avatar-folk.vrm',
           sessionAvatar: avatar || null,
           rank: user.rank,
           enteredAt: Date.now(),

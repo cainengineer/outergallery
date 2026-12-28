@@ -51,6 +51,24 @@ const Modes = {
   TALK: 6,
 }
 
+// frosted sea glass: deep colour through the middle, pale at the edges, lit a little from within
+function setupSeaGlass(material) {
+  material.depthWrite = true
+  material.customProgramCacheKey = () => 'sea-glass'
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      float edge = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 1.7);
+      vec3 pale = mix(diffuseColor.rgb, vec3(1.0), 0.72);
+      outgoingLight = outgoingLight * 0.55 + mix(diffuseColor.rgb * 0.40, pale * 0.62, edge);
+      diffuseColor.a *= mix(0.66, 0.95, edge);
+      #include <opaque_fragment>
+      `
+    )
+  }
+}
+
 export function createVRMFactory(glb, setupMaterial) {
   // we'll update matrix ourselves
   glb.scene.matrixAutoUpdate = false
@@ -94,6 +112,7 @@ export function createVRMFactory(glb, setupMaterial) {
       node.geometry.computeBoundsTree()
       // fix csm shadow banding
       node.material.shadowSide = THREE.BackSide
+      if (node.material.name === 'SeaGlass') setupSeaGlass(node.material)
       // csm material setup
       setupMaterial(node.material)
     }
@@ -300,6 +319,35 @@ export function createVRMFactory(glb, setupMaterial) {
       // console.log('rate per second', 1 / rate)
     }
 
+    // the flame over the head stays upright, turns to the viewer and trails a little behind
+    const flameBone = skeleton.getBoneByName('Flame')
+    const flameHead = flameBone && findBone('head')
+    const flameMap = skinnedMeshes.find(m => m.material.name === 'SpiritFlame')?.material.map
+    const flameRise = flameBone ? flameBone.position.y : 0
+    const flamePos = new THREE.Vector3()
+    const flameTarget = new THREE.Vector3()
+    const flameView = new THREE.Vector3()
+    let flameReady = false
+    const updateFlame = delta => {
+      const time = performance.now() / 1000
+      flameTarget.setFromMatrixPosition(flameHead.matrixWorld)
+      flameTarget.y += flameRise + Math.sin(time * 1.7) * 0.012
+      flameTarget.applyMatrix4(vrm.scene.matrixWorld)
+      if (!flameReady || flamePos.distanceTo(flameTarget) > 1) {
+        flamePos.copy(flameTarget)
+        flameReady = true
+      }
+      flamePos.lerp(flameTarget, 1 - Math.exp(-delta * 16))
+      m1.copy(vrm.scene.matrixWorld).invert()
+      flameTarget.copy(flamePos).applyMatrix4(m1)
+      flameView.setFromMatrixPosition(hooks.camera.matrixWorld).applyMatrix4(m1).sub(flameTarget)
+      flameBone.matrixWorld.makeRotationY(Math.atan2(flameView.x, flameView.z)).setPosition(flameTarget)
+      if (flameMap) {
+        const frame = Math.floor(time * 12) % 12
+        flameMap.offset.set((frame % 4) / 4, Math.floor(frame / 4) / 3)
+      }
+    }
+
     const update = delta => {
       elapsed += delta
       const should = rateCheck ? elapsed >= rate : true
@@ -330,6 +378,7 @@ export function createVRMFactory(glb, setupMaterial) {
             weight: 0.6,
           })
         }
+        if (flameBone) updateFlame(elapsed)
         // tvrm.humanoid.update(elapsed)
         elapsed = 0
       } else {
