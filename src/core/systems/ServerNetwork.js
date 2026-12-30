@@ -23,7 +23,7 @@ function verifyPassword(password, stored) {
 const SAVE_INTERVAL = parseInt(process.env.SAVE_INTERVAL || '60') // seconds
 const PING_RATE = 10 // seconds
 // inside the green yurt, looking out through the arch to the courtyard
-const defaultSpawn = '{ "position": [1.5, 0.1, -0.4], "quaternion": [0, 0.9989, 0, 0.0465] }'
+const defaultSpawn = '{ "position": [0, 0.1, -1.7], "quaternion": [0, 1, 0, 0] }'
 
 // what a player may change about themselves over the network (rank is only ever changed by the server)
 const PLAYER_KEYS = ['id', 'p', 'q', 'm', 'a', 'g', 'e', 'ef', 't', 'name', 'health', 'avatar', 'sessionAvatar']
