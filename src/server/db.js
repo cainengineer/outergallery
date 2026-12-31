@@ -581,6 +581,8 @@ const migrations = [
   db => swapScene(db),
   // studio layout: podium desk, coat, cushions round the fire, one big yurt and one small (see swapScene)
   db => swapScene(db),
+  // every yurt 20% larger, shoreline moved out behind the big one (see swapScene)
+  db => swapScene(db),
 ]
 
 // swap only the scene's model and script to the ones in src/world/scene.hyp
