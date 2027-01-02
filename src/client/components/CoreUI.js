@@ -10,6 +10,7 @@ import { MouseRightIcon } from './MouseRightIcon'
 import { MouseWheelIcon } from './MouseWheelIcon'
 import { buttons, propToLabel } from '../../core/extras/buttons'
 import { cls, isTouch } from '../utils'
+import { ReturnLink } from './ReturnLink'
 import { uuid } from '../../core/utils'
 import { ControlPriorities } from '../../core/extras/ControlPriorities'
 // import { AppsPane } from './AppsPane'
@@ -104,6 +105,8 @@ export function CoreUI({ world }) {
       {kicked && <KickedOverlay code={kicked} />}
       {ready && isTouch && <TouchBtns world={world} />}
       {ready && isTouch && <TouchStick world={world} />}
+      {/* also over the loading screen, so a slow load is never a dead end. an open pane takes the whole width on phones */}
+      {!(isTouch && ui.active && ui.pane) && <ReturnLink />}
       {confirm && <Confirm options={confirm} />}
       <div id='core-ui-portal' />
     </div>
