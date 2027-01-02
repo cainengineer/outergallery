@@ -11,9 +11,17 @@ import { createEmoteFactory } from '../extras/createEmoteFactory'
 import { TextureLoader } from 'three'
 import { formatBytes } from '../extras/formatBytes'
 import { emoteUrls } from '../extras/playerEmotes'
+import { LeanTextureLoader, loadLeanImage } from '../extras/LeanTextureLoader'
+import { isTouch } from '../../client/utils'
 import Hls from 'hls.js/dist/hls.js'
 
 // THREE.Cache.enabled = true
+
+// phones and safari run out of image memory long before desktops do (see LeanTextureLoader)
+const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
+const leanTextures = isTouch || isSafari
+const maxTextureSize = isTouch ? 1024 : Infinity
+const maxSkySize = isTouch ? 3072 : Infinity
 
 /**
  * Client Loader System
@@ -32,6 +40,12 @@ export class ClientLoader extends System {
     this.texLoader = new TextureLoader()
     this.gltfLoader = new GLTFLoader()
     this.gltfLoader.register(parser => new VRMLoaderPlugin(parser))
+    if (leanTextures) {
+      this.gltfLoader.register(parser => {
+        parser.textureLoader = new LeanTextureLoader(parser.options.manager, maxTextureSize)
+        return { name: 'lean_textures' }
+      })
+    }
     this.preloadItems = []
   }
 
@@ -153,6 +167,19 @@ export class ClientLoader extends System {
           }
           img.src = URL.createObjectURL(file)
         })
+      }
+      if (type === 'texture' && leanTextures) {
+        const src = URL.createObjectURL(file)
+        try {
+          const img = await loadLeanImage(src, maxSkySize, file.type)
+          const texture = new THREE.Texture(img)
+          texture.colorSpace = THREE.SRGBColorSpace
+          texture.needsUpdate = true
+          this.results.set(key, texture)
+          return texture
+        } finally {
+          URL.revokeObjectURL(src)
+        }
       }
       if (type === 'texture') {
         return new Promise(resolve => {
